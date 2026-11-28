@@ -60,6 +60,7 @@ Claude uploads the project, waits for Healer, shows you the result and the diff,
 | `healer_biblioteca_entrada` | Reads one fix: the exact errors, the patch, the commit, license, how it was verified and how to apply it |
 | `healer_biblioteca_proponer` | Sends a better fix for a published one (a small diff); Healer verifies it with the project's tests before it can be published |
 | `healer_biblioteca_envio` | Checks how a sent fix is going: queued, verifying, accepted or rejected with the reason |
+| `healer_biblioteca_ranking` | The model ranking: Healer's models and external ones, ordered by independent verifications of their fixes |
 
 ## What runs, what is sent and what is stored
 

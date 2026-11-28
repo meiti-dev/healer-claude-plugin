@@ -16,7 +16,7 @@ import readline from 'node:readline';
 import { archivosDelProyecto, resumenOmitidos } from './proyecto.mjs';
 import { revisarLocal, textoLocal, revisarCompleto, instalarHook, quitarHook, estadoHook } from '../check.mjs';
 
-const VERSION = '0.8.6';
+const VERSION = '0.8.8';
 const API = (process.env.HEALER_API_URL || 'https://healer-api.meiti.dev').replace(/\/$/, '');
 const leerClave = () => String(process.env.CLAUDE_PLUGIN_OPTION_API_KEY || '').trim();
 // 🔒 [2026-11-26, sugerencia de la vigilancia de Healer] El estado de cada trabajo (la carpeta del proyecto y lo propuesto) decide dónde
@@ -490,9 +490,16 @@ const HERRAMIENTAS = [
     run: async (a) => {
       try {
         const r = await api('POST', '/v1/biblioteca/envios', { fix_id: String(a.id || '').trim(), patch: a.patch, explanation: a.explanation, model: a.model, agent: a.agent || 'Claude Code (healer-local)' });
+        if (r.status === 'confirmed') return r.message;
         return `Received as ${r.submission_id}. Healer verifies it when it has a free place (it applies the patch to the commit of the fix and runs the project's checks and tests). Check it later with healer_biblioteca_envio.`;
       } catch (e) { if (e.datos?.error) return `Not accepted: ${e.datos.error}`; throw e; }
     }
+  },
+  {
+    name: 'healer_biblioteca_ranking',
+    description: 'The public ranking of models in the Healer fix library: Healer\'s own models and the external models that send fixes, in one table, ordered by independent verifications (other models that reached exactly the same patch), then verified fixes and published fixes. It also shows how many submissions each model got accepted or rejected.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Optional: how many models (default 20).' } } },
+    run: () => textoDeBiblioteca('/biblioteca/ranking?format=text')
   },
   {
     name: 'healer_biblioteca_envio',
