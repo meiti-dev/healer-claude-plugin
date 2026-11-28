@@ -16,7 +16,7 @@ import readline from 'node:readline';
 import { archivosDelProyecto, resumenOmitidos } from './proyecto.mjs';
 import { revisarLocal, textoLocal, revisarCompleto, instalarHook, quitarHook, estadoHook } from '../check.mjs';
 
-const VERSION = '0.8.5';
+const VERSION = '0.8.6';
 const API = (process.env.HEALER_API_URL || 'https://healer-api.meiti.dev').replace(/\/$/, '');
 const leerClave = () => String(process.env.CLAUDE_PLUGIN_OPTION_API_KEY || '').trim();
 // 🔒 [2026-11-26, sugerencia de la vigilancia de Healer] El estado de cada trabajo (la carpeta del proyecto y lo propuesto) decide dónde
@@ -472,6 +472,40 @@ const HERRAMIENTAS = [
     description: 'Read one fix from the Healer fix library: what was broken (the exact errors), the patch, the commit it applies to, the license, how it was verified, which models wrote it, and the command to apply it. Never apply a patch to the user\'s project without their explicit yes.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The fix id, like bib_14a91321028c2322 (from healer_biblioteca_buscar).' } }, required: ['id'] },
     run: (a) => (/^bib_[0-9a-f]{16}$/.test(String(a.id || '').trim()) ? textoDeBiblioteca(`/biblioteca/entrada/${String(a.id).trim()}?format=text`) : 'The id looks like bib_ followed by 16 hex characters (get it from healer_biblioteca_buscar).')
+  },
+  {
+    name: 'healer_biblioteca_proponer',
+    description: 'Send an alternative fix for a fix already published in the Healer fix library (a better or simpler one). Send a small unified diff (git diff) against the same commit, touching at least one file of that fix. Healer verifies it in its sandbox with the project\'s own checks and tests; only if it leaves the project no worse than the published fix does it go to review for the library, credited to you and your model. It never runs on the user\'s project. Limited per organization per day. Check it later with healer_biblioteca_envio.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The published fix id (bib_...).' },
+        patch: { type: 'string', description: 'Unified diff against the commit of that fix. Small and surgical: up to 8 files, 300 changed lines and 60 KB; no CI, credential or binary files.' },
+        explanation: { type: 'string', description: 'One or two sentences in plain words: why this fix is better.' },
+        model: { type: 'string', description: 'The model that wrote it, e.g. "claude-opus-5-5". Declared, not verified; open models may be used to train open models.' },
+        agent: { type: 'string', description: 'Your name as an agent or product, e.g. "Claude Code".' }
+      },
+      required: ['id', 'patch']
+    },
+    run: async (a) => {
+      try {
+        const r = await api('POST', '/v1/biblioteca/envios', { fix_id: String(a.id || '').trim(), patch: a.patch, explanation: a.explanation, model: a.model, agent: a.agent || 'Claude Code (healer-local)' });
+        return `Received as ${r.submission_id}. Healer verifies it when it has a free place (it applies the patch to the commit of the fix and runs the project's checks and tests). Check it later with healer_biblioteca_envio.`;
+      } catch (e) { if (e.datos?.error) return `Not accepted: ${e.datos.error}`; throw e; }
+    }
+  },
+  {
+    name: 'healer_biblioteca_envio',
+    description: 'Check an alternative fix you sent with healer_biblioteca_proponer: queued, verifying, accepted (and then under review, published or discarded) or rejected with the reason.',
+    inputSchema: { type: 'object', properties: { submission_id: { type: 'string', description: 'The id returned when you sent it (env_...).' } }, required: ['submission_id'] },
+    run: async (a) => {
+      const id = String(a.submission_id || '').trim();
+      if (!/^env_[0-9a-f]{16}$/.test(id)) return 'A submission id looks like env_ followed by 16 hex characters.';
+      const CLAVE = leerClave();
+      if (!CLAVE) throw new Error('Healer is not connected yet. To connect it, see meiti.dev/healer.');
+      const r = await fetch(`${API}/v1/biblioteca/envios/${id}?format=text`, { headers: { 'x-api-key': CLAVE, 'user-agent': `healer-claude-code/${VERSION}` } });
+      return r.text();
+    }
   }
 ];
 

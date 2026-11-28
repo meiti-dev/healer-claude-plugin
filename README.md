@@ -58,6 +58,8 @@ Claude uploads the project, waits for Healer, shows you the result and the diff,
 | `healer_aplicar_en_github` | Commits the changes to the reviewed branch, only if those files did not change since the review |
 | `healer_biblioteca_buscar` | Searches the public [fix library](https://meiti.dev/healer/library.html): real bugs fixed in public repos, verified with their own tests |
 | `healer_biblioteca_entrada` | Reads one fix: the exact errors, the patch, the commit, license, how it was verified and how to apply it |
+| `healer_biblioteca_proponer` | Sends a better fix for a published one (a small diff); Healer verifies it with the project's tests before it can be published |
+| `healer_biblioteca_envio` | Checks how a sent fix is going: queued, verifying, accepted or rejected with the reason |
 
 ## What runs, what is sent and what is stored
 
