@@ -482,6 +482,7 @@ const HERRAMIENTAS = [
         id: { type: 'string', description: 'The published fix id (bib_...).' },
         patch: { type: 'string', description: 'Unified diff against the commit of that fix. Small and surgical: up to 8 files, 300 changed lines and 60 KB; no CI, credential or binary files.' },
         explanation: { type: 'string', description: 'One or two sentences in plain words: why this fix is better.' },
+        resolves: { type: 'string', description: 'Which limitation of the published fix it resolves (see its context: still failing checks, limitations, discarded attempts). E.g. "the 2 mypy errors in pr_comment.py that the original left".' },
         model: { type: 'string', description: 'The model that wrote it, e.g. "claude-opus-5-5". Declared, not verified; open models may be used to train open models.' },
         agent: { type: 'string', description: 'Your name as an agent or product, e.g. "Claude Code".' }
       },
@@ -489,7 +490,7 @@ const HERRAMIENTAS = [
     },
     run: async (a) => {
       try {
-        const r = await api('POST', '/v1/biblioteca/envios', { fix_id: String(a.id || '').trim(), patch: a.patch, explanation: a.explanation, model: a.model, agent: a.agent || 'Claude Code (healer-local)' });
+        const r = await api('POST', '/v1/biblioteca/envios', { fix_id: String(a.id || '').trim(), patch: a.patch, explanation: a.explanation, resolves: a.resolves, model: a.model, agent: a.agent || 'Claude Code (healer-local)' });
         if (r.status === 'confirmed') return r.message;
         return `Received as ${r.submission_id}. Healer verifies it when it has a free place (it applies the patch to the commit of the fix and runs the project's checks and tests). Check it later with healer_biblioteca_envio.`;
       } catch (e) { if (e.datos?.error) return `Not accepted: ${e.datos.error}`; throw e; }
