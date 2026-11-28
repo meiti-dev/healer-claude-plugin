@@ -30,4 +30,6 @@ Leave `nivel` out unless the user named a level: the organization rule applies (
 
 To prove that a UI change really shows up, without running the full review, use `healer_revisar_pantalla`: Healer starts the app in its sandbox (`start_command`, `port`), opens each page and answers YES / NO / CANNOT PROVE for what you expect. You set the expectations from what you know about the code; give each page an `expect_page` (its title or something only that page has). It uses no AI and changes nothing. CANNOT PROVE means the page did not load or is not the expected one: say so, never "it is not there".
 
+To see how a similar error was already fixed in a real project, search the public Healer fix library with `healer_biblioteca_buscar` (by error text, file, tool like `tsc` or `ruff`, language or repository) and read a fix with `healer_biblioteca_entrada`: the exact errors, the patch, the commit it applies to, its license and how it was verified. It is free and public. Use it as a reference; never apply one of its patches to the user's project without their explicit yes.
+
 Healer's guarantee: what comes back is repaired or equal, never worse. What it could not fix is reported, not hidden.

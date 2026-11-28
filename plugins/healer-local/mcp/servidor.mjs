@@ -16,7 +16,7 @@ import readline from 'node:readline';
 import { archivosDelProyecto, resumenOmitidos } from './proyecto.mjs';
 import { revisarLocal, textoLocal, revisarCompleto, instalarHook, quitarHook, estadoHook } from '../check.mjs';
 
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 const API = (process.env.HEALER_API_URL || 'https://healer-api.meiti.dev').replace(/\/$/, '');
 const leerClave = () => String(process.env.CLAUDE_PLUGIN_OPTION_API_KEY || '').trim();
 // 🔒 [2026-11-26, sugerencia de la vigilancia de Healer] El estado de cada trabajo (la carpeta del proyecto y lo propuesto) decide dónde
@@ -450,8 +450,37 @@ const HERRAMIENTAS = [
     description: 'Tell Healer which of its changes the user decided not to apply (or applied by hand). healer_aplicar reports this by itself; use this when the user applies none, or edits by hand. Healer stores only fingerprints of the file paths, never code.',
     inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, aplicados: { type: 'array', items: { type: 'string' } }, descartados: { type: 'array', items: { type: 'string' } } }, required: ['job_id'] },
     run: informarDecision
+  },
+  // 📚 Biblioteca de bugs corregidos (2026-11-28): pública, sin clave. El servidor arma el mismo texto que el conector remoto.
+  {
+    name: 'healer_biblioteca_buscar',
+    description: 'Search the Healer fix library: real bugs Healer found and fixed in public GitHub repositories, each fix verified by running the project\'s own tests in an isolated sandbox and checked to apply cleanly. Use it to find how a similar error was fixed (search by error text, file, tool like tsc or ruff, language or repository). Free and public. Then read one with healer_biblioteca_entrada.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Words to look for in the error, file, repository or title, e.g. "baseUrl deprecated" or "F821 pytest". Empty lists the latest fixes.' },
+        language: { type: 'string', description: 'Optional: typescript, javascript or python.' },
+        tool: { type: 'string', description: 'Optional: the check that failed, e.g. tsc, ruff, mypy, pytest, eslint.' },
+        repo: { type: 'string', description: 'Optional: owner/name on GitHub.' },
+        limit: { type: 'number', description: 'Optional: how many results (1 to 50, default 10).' }
+      }
+    },
+    run: (a) => textoDeBiblioteca(`/biblioteca/buscar?${new URLSearchParams(Object.entries({ format: 'text', q: a.query, language: a.language, tool: a.tool, repo: a.repo, limit: a.limit }).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]))}`)
+  },
+  {
+    name: 'healer_biblioteca_entrada',
+    description: 'Read one fix from the Healer fix library: what was broken (the exact errors), the patch, the commit it applies to, the license, how it was verified, which models wrote it, and the command to apply it. Never apply a patch to the user\'s project without their explicit yes.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The fix id, like bib_14a91321028c2322 (from healer_biblioteca_buscar).' } }, required: ['id'] },
+    run: (a) => (/^bib_[0-9a-f]{16}$/.test(String(a.id || '').trim()) ? textoDeBiblioteca(`/biblioteca/entrada/${String(a.id).trim()}?format=text`) : 'The id looks like bib_ followed by 16 hex characters (get it from healer_biblioteca_buscar).')
   }
 ];
+
+async function textoDeBiblioteca(ruta) {
+  const r = await fetch(API + ruta, { headers: { 'user-agent': `healer-claude-code/${VERSION}` } });
+  if (r.status === 404) return 'There is no published fix with that id.';
+  if (!r.ok) throw new Error(`The fix library did not answer (${r.status}). Try again in a minute.`);
+  return r.text();
+}
 
 // ───────────────────────────── MCP por stdio ─────────────────────────────
 
