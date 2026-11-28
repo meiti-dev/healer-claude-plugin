@@ -74,3 +74,5 @@ Healer runs your tests in an isolated sandbox on its servers. See [meiti.dev/hea
 | `healer_revisar` | Sends the project and returns a job id |
 | `healer_resultado` | Checks the job; when it finishes, returns the summary and the diff |
 | `healer_aplicar` | Writes the changes, only if each file is still the same as when it was sent |
+| `healer_biblioteca_buscar` | Searches the public [fix library](https://meiti.dev/healer/library.html): real bugs fixed in public repos, verified with their own tests |
+| `healer_biblioteca_entrada` | Reads one fix: the exact errors, the patch, the commit, license, how it was verified and how to apply it |

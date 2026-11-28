@@ -56,6 +56,8 @@ Claude uploads the project, waits for Healer, shows you the result and the diff,
 | `healer_revisar_repo` | Reviews a GitHub repository, with your Healer organization's GitHub connection |
 | `healer_resultado` | Checks the job; when it finishes, returns the summary, the diff and a signed link to the patch |
 | `healer_aplicar_en_github` | Commits the changes to the reviewed branch, only if those files did not change since the review |
+| `healer_biblioteca_buscar` | Searches the public [fix library](https://meiti.dev/healer/library.html): real bugs fixed in public repos, verified with their own tests |
+| `healer_biblioteca_entrada` | Reads one fix: the exact errors, the patch, the commit, license, how it was verified and how to apply it |
 
 ## What runs, what is sent and what is stored
 
