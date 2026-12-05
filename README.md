@@ -10,6 +10,7 @@ This plugin connects Claude Code to the Healer server (a remote MCP server at `h
 |---|---|
 | [`plugins/healer`](plugins/healer) | The Claude Code plugin (also in the Claude plugin directory). Connects to the remote Healer server; installs no programs on your computer. |
 | [`plugins/healer-local`](plugins/healer-local) | The same Healer with a local MCP server, for terminal users who prefer it. |
+| [`plugins/editor`](plugins/editor) | A code editor for agents that runs on your machine: every edit checked before it is written, and stopped if it breaks something the project still uses. |
 | [`healer-dsh-plugin`](https://github.com/meiti-dev/healer-dsh-plugin) | The DeepSeek Harness plugin. |
 
 ## Install
