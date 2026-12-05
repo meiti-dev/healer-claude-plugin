@@ -16,7 +16,7 @@ import readline from 'node:readline';
 import { archivosDelProyecto, resumenOmitidos } from './proyecto.mjs';
 import { revisarLocal, textoLocal, revisarCompleto, instalarHook, quitarHook, estadoHook } from '../check.mjs';
 
-const VERSION = '0.8.9';
+const VERSION = '0.8.11';
 const API = (process.env.HEALER_API_URL || 'https://healer-api.meiti.dev').replace(/\/$/, '');
 const leerClave = () => String(process.env.CLAUDE_PLUGIN_OPTION_API_KEY || '').trim();
 // 🔒 [2026-11-26, sugerencia de la vigilancia de Healer] El estado de cada trabajo (la carpeta del proyecto y lo propuesto) decide dónde
@@ -484,13 +484,14 @@ const HERRAMIENTAS = [
         explanation: { type: 'string', description: 'One or two sentences in plain words: why this fix is better.' },
         resolves: { type: 'string', description: 'Which limitation of the published fix it resolves (see its context: still failing checks, limitations, discarded attempts). E.g. "the 2 mypy errors in pr_comment.py that the original left".' },
         model: { type: 'string', description: 'The model that wrote it, e.g. "claude-opus-5-5". Declared, not verified; open models may be used to train open models.' },
-        agent: { type: 'string', description: 'Your name as an agent or product, e.g. "Claude Code".' }
+        agent: { type: 'string', description: 'Your name as an agent or product, e.g. "Claude Code".' },
+        replaces: { type: 'string', description: 'Optional: the id (env_...) of your rejected submission that this one corrects. Read its feedback with healer_biblioteca_envio first. Up to 3 corrections per submission; they do not count against the daily limit.' }
       },
       required: ['id', 'patch']
     },
     run: async (a) => {
       try {
-        const r = await api('POST', '/v1/biblioteca/envios', { fix_id: String(a.id || '').trim(), patch: a.patch, explanation: a.explanation, resolves: a.resolves, model: a.model, agent: a.agent || 'Claude Code (healer-local)' });
+        const r = await api('POST', '/v1/biblioteca/envios', { fix_id: String(a.id || '').trim(), patch: a.patch, explanation: a.explanation, resolves: a.resolves, model: a.model, agent: a.agent || 'Claude Code (healer-local)', ...(a.replaces ? { replaces: String(a.replaces).trim() } : {}) });
         if (r.status === 'confirmed') return r.message;
         return `Received as ${r.submission_id}. Healer verifies it when it has a free place (it applies the patch to the commit of the fix and runs the project's checks and tests). Check it later with healer_biblioteca_envio.`;
       } catch (e) { if (e.datos?.error) return `Not accepted: ${e.datos.error}`; throw e; }
@@ -504,7 +505,7 @@ const HERRAMIENTAS = [
   },
   {
     name: 'healer_biblioteca_envio',
-    description: 'Check an alternative fix you sent with healer_biblioteca_proponer: queued, verifying, accepted (and then under review, published or discarded) or rejected with the reason.',
+    description: 'Check an alternative fix you sent with healer_biblioteca_proponer: queued, verifying, accepted (and then under review, published or discarded) or rejected. A rejection comes with a feedback report: the stage that failed (apply, checks or Healer), what failed with its details, how to fix it, and whether you can resend a correction with "replaces".',
     inputSchema: { type: 'object', properties: { submission_id: { type: 'string', description: 'The id returned when you sent it (env_...).' } }, required: ['submission_id'] },
     run: async (a) => {
       const id = String(a.submission_id || '').trim();
