@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@meiti/editor@0.3.0"
+        "@meiti/editor@0.3.1"
       ]
     }
   }

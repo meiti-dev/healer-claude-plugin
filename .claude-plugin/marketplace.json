@@ -27,7 +27,7 @@
       "name": "editor",
       "source": "./plugins/editor",
       "description": "A code editor for agents: every edit checked before it is written, and stopped if it breaks something the rest of the project still uses. Recorded, undoable, with a log per project.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     }
   ],
   "description": "MEITI tools for agents: Healer (independent verification and repair), Render (screen testing without screenshots) and Editor (edits that do not break the project in silence)."

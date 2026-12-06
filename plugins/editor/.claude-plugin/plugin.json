@@ -1,6 +1,6 @@
 {
   "name": "editor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A code editor for AI agents: every edit is checked before it is written (anchors, brackets, syntax, lines removed by mistake) and stopped if it removes or changes something the rest of the project still uses. Recorded and undoable, with a log per project.",
   "author": {
     "name": "MEITI",
