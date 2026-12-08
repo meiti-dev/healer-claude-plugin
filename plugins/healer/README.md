@@ -49,6 +49,10 @@ Claude uploads the project, waits for Healer, shows you the result and the diff,
 | `healer_resultado` | Checks the job; when it finishes, returns the summary, the diff and a signed link to the patch |
 | `healer_aplicar_en_github` | Commits the changes to the reviewed branch, only if those files did not change since the review |
 
+## Your organization's diary (MEITI suite)
+
+If your organization also uses the MEITI development diary, the same connection shows it. When you connect Healer, an owner or admin can check **"Also include the organization's diary"**: reading is always included, proposing and commenting only if checked. The `diario_*` tools then appear next to Healer's. The diary is never copied into Healer: each call goes to the diary with the same key, and the diary decides what that key may see and records it. Already connected? Reconnect and check the box. Keys without diary permissions see exactly the same tools as before.
+
 ## What runs, what is sent and what is stored
 
 - **On your computer, the plugin runs nothing.** It has no programs, no hooks and no background process. Claude runs two commands, each one with your permission: the upload (`git ls-files` or `tar`, then `curl` to the one-time link) and, only after you say yes, `git apply` with Healer's patch. `git apply` refuses any file that changed since it was sent.

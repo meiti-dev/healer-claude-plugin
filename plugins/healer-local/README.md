@@ -53,6 +53,10 @@ dsh plugin --profile web add github:meiti-dev/healer-dsh-plugin
 
 Restart DSH and the tools show up as `mcp__healer__healer_revisar`, `mcp__healer__healer_resultado` and `mcp__healer__healer_aplicar`. Ask the agent to send the project to Healer, wait for the result and show you the diff before applying. Tested with DSH 0.2.2-rc.1 on Windows.
 
+## Your organization's diary (MEITI suite)
+
+If your organization also uses the MEITI development diary, the same connection shows it. When you connect Healer, an owner or admin can check **"Also include the organization's diary"**: reading is always included, proposing and commenting only if checked. The `diario_*` tools then appear next to Healer's. This local server does not know the diary itself: it asks the remote Healer connector for those tools, with the same key, so permissions are decided in one place. The diary is never copied into Healer: each call goes to the diary with the same key, and the diary decides what that key may see and records it. Already connected? Reconnect and check the box. Keys without diary permissions see exactly the same tools as before.
+
 ## What this plugin runs, sends and stores
 
 Nothing happens until you (or Claude, after you ask) call one of the tools. Then:
@@ -79,3 +83,4 @@ Healer runs your tests in an isolated sandbox on its servers. See [meiti.dev/hea
 | `healer_biblioteca_proponer` | Sends a better fix for a published one (a small diff); Healer verifies it with the project's tests before it can be published |
 | `healer_biblioteca_envio` | Checks how a sent fix is going: queued, verifying, accepted or rejected with the reason |
 | `healer_biblioteca_ranking` | The model ranking: Healer's models and external ones, ordered by independent verifications of their fixes |
+| `diario_*` | Only when the key includes the organization's diary: read the planning and, if allowed, propose and comment |

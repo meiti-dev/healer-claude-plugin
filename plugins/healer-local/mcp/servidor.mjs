@@ -16,7 +16,7 @@ import readline from 'node:readline';
 import { archivosDelProyecto, resumenOmitidos } from './proyecto.mjs';
 import { revisarLocal, textoLocal, revisarCompleto, instalarHook, quitarHook, estadoHook } from '../check.mjs';
 
-const VERSION = '0.8.11';
+const VERSION = '0.9.0';
 const API = (process.env.HEALER_API_URL || 'https://healer-api.meiti.dev').replace(/\/$/, '');
 const leerClave = () => String(process.env.CLAUDE_PLUGIN_OPTION_API_KEY || '').trim();
 // 🔒 [2026-11-26, sugerencia de la vigilancia de Healer] El estado de cada trabajo (la carpeta del proyecto y lo propuesto) decide dónde
@@ -134,6 +134,12 @@ function informePantalla(r) {
     if (pg.page_errors?.length) lineas.push(`  Page errors: ${pg.page_errors.slice(0, 5).join(' | ')}`);
     if (pg.visual_issues?.length) lineas.push(`  Visual issues: ${pg.visual_issues.slice(0, 8).map((v) => `${v.type}${v.element ? ` at ${v.element}` : ''}: ${v.detail}`).join(' | ')}`);
     if (pg.map) lineas.push('  Screen map:', ...String(pg.map).split('\n').slice(0, 60).map((l) => `    ${l}`));
+  }
+  const rc = r.routes_from_code;
+  if (rc) {
+    lineas.push('', `Routes declared in the code (${rc.router}): ${rc.declared}, ${rc.with_parameters} with parameters, ${rc.behind_login} behind login.`);
+    for (const c of rc.checked || []) lineas.push(`  ${c.path}: ${c.state}${c.declared_at ? ` · declared at ${c.declared_at}` : ''}${c.detail ? ` · ${c.detail}` : ''}`);
+    for (const n of rc.notes || []) lineas.push(`  Note: ${n}`);
   }
   lineas.push('', 'CANNOT PROVE means the page did not load or is not the expected one: report it as such, never as "it is not there". Nothing was changed in the project.');
   return lineas.join('\n');
@@ -356,6 +362,8 @@ async function info() {
     `Tools (${tools.length}), fingerprint ${tools_fingerprint}: ${tools.map((t) => `${t.name} [${t.fingerprint}]`).join(', ')}.`,
     'If a name here is missing from your tool list, restart the agent (or update the Healer plugin) to load the current version.',
   ];
+  const diario = await herramientasDelDiario();
+  lineas.push(diario.length ? `Organization diary: ${diario.length} tools (${diario.map((t) => t.name).join(', ')}), served through the Healer connector with this same key.` : 'Organization diary: not included in this key (the admin can include it when connecting Healer).');
   if (cuenta?.error) lineas.push(`Account: ${cuenta.error}`);
   else if (cuenta) {
     lineas.push(`AI level of the organization: ${cuenta.ai_level_default} by default; when a job would run on free: ${cuenta.when_free === 'ask' ? "ask the user first (free never runs without the user's yes)" : 'free runs automatically'}.`);
@@ -439,7 +447,7 @@ const HERRAMIENTAS = [
         ruta: { type: 'string', description: 'Project folder. Defaults to the current working directory.' },
         start_command: { type: 'string', description: 'Optional: the command that starts the app, e.g. "npm run dev". It must listen on 0.0.0.0. Leave it out and Healer finds it.' },
         port: { type: 'number', description: 'Optional: the port the app listens on (1024-65535). Leave it out and Healer finds it.' },
-        pages: { type: 'array', items: { type: 'object' }, description: 'Optional (default: [{ "path": "/" }]). Up to 10 pages: [{ "path": "/", "expect_page": { "title_is": "My App" }, "expectations": [{ "exists": "Save" }, { "not_exists": "Delete all" }, { "text": "Total", "contains": "0" }, { "no_issues": true }], "storage": { "session": "test-token" }, "wait_for": "Dashboard", "width": 375 }]. Test accounts only in storage.' }
+        pages: { type: 'array', items: { type: 'object' }, description: 'Optional (default: "/" plus up to 8 routes declared in the code (react-router, vue-router, Next.js), checked against a made-up route to tell a real page from a "not found" one; the result has routes_from_code). Up to 10 pages: [{ "path": "/", "expect_page": { "title_is": "My App" }, "expectations": [{ "exists": "Save" }, { "not_exists": "Delete all" }, { "text": "Total", "contains": "0" }, { "no_issues": true }], "storage": { "session": "test-token" }, "wait_for": "Dashboard", "width": 375 }]. Test accounts only in storage.' }
       },
       required: []
     },
@@ -525,6 +533,41 @@ async function textoDeBiblioteca(ruta) {
   return r.text();
 }
 
+// 🔌 [CONECTOR ÚNICO DE LA SUITE, 2026-12-08] Si la llave también tiene permisos del diario de la organización, este servidor muestra
+// sus herramientas (diario_*) junto a las de Healer. No sabe nada del diario: se las pide al conector remoto de Healer
+// (${API}/mcp) con la misma llave, y el remoto decide qué ve cada llave y reenvía al diario. Así los permisos viven en un solo
+// lugar. Sin llave, sin permisos del diario o sin red, no aparece nada del diario y Healer sigue igual.
+const VIDA_LISTA_DIARIO_MS = 10 * 60_000;
+let listaDiario = null;
+async function pedirAlRemoto(cuerpo) {
+  const CLAVE = leerClave();
+  if (!CLAVE) throw new Error('Healer is not connected yet, so the diary is not available either.');
+  const r = await fetch(`${API}/mcp`, { method: 'POST', headers: { 'x-api-key': CLAVE, 'content-type': 'application/json', accept: 'application/json', 'user-agent': `healer-claude-code/${VERSION}` }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`Healer answered ${r.status} for the diary. Try again in a minute.`);
+  return r.json();
+}
+async function herramientasDelDiario() {
+  if (listaDiario && listaDiario.hasta > Date.now()) return listaDiario.tools;
+  if (!leerClave()) return [];
+  try {
+    const r = await pedirAlRemoto({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const tools = Array.isArray(r?.result?.tools) ? r.result.tools.filter((t) => typeof t?.name === 'string' && t.name.startsWith('diario_')) : [];
+    listaDiario = { tools, hasta: Date.now() + VIDA_LISTA_DIARIO_MS };
+    return tools;
+  } catch {
+    return listaDiario?.tools ?? [];
+  }
+}
+async function llamarAlDiario(nombre, argumentos) {
+  try {
+    const r = await pedirAlRemoto({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: nombre, arguments: argumentos ?? {} } });
+    if (r?.error) return { content: [{ type: 'text', text: String(r.error.message || 'The diary returned an error.') }], isError: true };
+    return r?.result ?? { content: [{ type: 'text', text: 'The diary returned an empty answer.' }], isError: true };
+  } catch (e) {
+    return { content: [{ type: 'text', text: e?.name === 'TimeoutError' ? 'The diary took too long to answer. Try again in a minute.' : String(e?.message || e) }], isError: true };
+  }
+}
+
 // ───────────────────────────── MCP por stdio ─────────────────────────────
 
 const responder = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
@@ -541,8 +584,9 @@ readline.createInterface({ input: process.stdin }).on('line', async (linea) => {
       return responder(m.id, { protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'healer', title: 'Healer', version: VERSION, websiteUrl: 'https://meiti.dev/healer', icons: [icono(512), icono(192), icono(64)] } });
     }
     if (m.method === 'ping') return responder(m.id, {});
-    if (m.method === 'tools/list') return responder(m.id, { tools: HERRAMIENTAS.map(({ run, ...h }) => h) });
+    if (m.method === 'tools/list') return responder(m.id, { tools: [...HERRAMIENTAS.map(({ run, ...h }) => h), ...(await herramientasDelDiario())] });
     if (m.method === 'tools/call') {
+      if (String(m.params?.name || '').startsWith('diario_')) return responder(m.id, await llamarAlDiario(m.params.name, m.params?.arguments));
       const h = HERRAMIENTAS.find((x) => x.name === m.params?.name);
       if (!h) return fallar(m.id, -32602, `Unknown tool: ${m.params?.name}`);
       try {
