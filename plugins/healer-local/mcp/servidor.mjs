@@ -16,7 +16,7 @@ import readline from 'node:readline';
 import { archivosDelProyecto, resumenOmitidos } from './proyecto.mjs';
 import { revisarLocal, textoLocal, revisarCompleto, instalarHook, quitarHook, estadoHook } from '../check.mjs';
 
-const VERSION = '0.9.0';
+const VERSION = '0.9.1';
 const API = (process.env.HEALER_API_URL || 'https://healer-api.meiti.dev').replace(/\/$/, '');
 const leerClave = () => String(process.env.CLAUDE_PLUGIN_OPTION_API_KEY || '').trim();
 // 🔒 [2026-11-26, sugerencia de la vigilancia de Healer] El estado de cada trabajo (la carpeta del proyecto y lo propuesto) decide dónde
@@ -203,10 +203,11 @@ async function resultado({ job_id, esperar_segundos }) {
     for (const p of pr.desglose || []) {
       const sev = Object.entries(p.by_severity || {}).map(([s, n]) => `${n} ${s}`).join(', ');
       lineas.push(`- ${nombres[p.parte] || p.parte} (${(p.tools || []).join(', ')}): -${p.deducted} of max ${p.cap}${p.at_cap ? ' (at its cap)' : ''}; ${p.findings ? `${p.findings} finding(s): ${sev}` : 'no findings'}.`);
-      for (const h of p.top || []) lineas.push(`    ${h.severity} ${h.package ?? (h.file ? `${h.file}${h.line ? `:${h.line}` : ''}` : '')}: ${h.message}`);
+      for (const h of p.top || []) lineas.push(`    ${h.severity}${(p.tools || []).length > 1 ? ` [${h.tool}]` : ''} ${h.package ?? (h.file ? `${h.file}${h.line ? `:${h.line}` : ''}` : '')}: ${h.message}`);
       if (p.findings > (p.top || []).length) lineas.push(`    ... and ${p.findings - p.top.length} more`);
     }
     if (pr.aceptados?.length) lineas.push(`Accepted in .healer.json (do not deduct): ${pr.aceptados.map((a) => `${a.paquete ?? a.mensaje} (${a.motivo})`).join('; ')}.`);
+    if ((pr.desglose || []).some((p) => p.findings)) lineas.push('If the user says one of these findings is not a defect, tell Healer with healer_informar_decision (falsos_positivos, with the user\'s reason): Healer measures its own false positives.');
   }
   const sug = r.pending_improvements || [];
   if (sug.length) {
@@ -344,9 +345,14 @@ async function aplicar({ job_id, archivos, acepto_puntaje_menor }) {
   return `Applied: ${elegidos.length} file(s) written (${elegidos.join(', ')}).${descartados.length ? ` Left out as requested: ${descartados.join(', ')}.` : ''} Review the diff with git before committing.`;
 }
 
-async function informarDecision({ job_id, aplicados = [], descartados = [] }) {
-  const r = await api('POST', `/v1/repair/${encodeURIComponent(job_id)}/decision`, { aplicados, descartados, via: 'agente' });
-  return `Thanks: recorded ${r.registrados ?? 0} decision(s) (${aplicados.length} applied, ${descartados.length} left out).`;
+async function informarDecision({ job_id, aplicados = [], descartados = [], falsos_positivos = [] }) {
+  const r = await api('POST', `/v1/repair/${encodeURIComponent(job_id)}/decision`, { aplicados, descartados, via: 'agente', ...(falsos_positivos.length ? { falsos_positivos } : {}) });
+  const lineas = [`Thanks: recorded ${r.registrados ?? 0} decision(s) (${aplicados.length} applied, ${descartados.length} left out).`];
+  if (r.falsos_positivos) {
+    lineas.push(`False positives recorded: ${r.falsos_positivos.registrados}.`);
+    if (r.falsos_positivos.rechazados?.length) lineas.push(`Not recorded: ${r.falsos_positivos.rechazados.join('; ')}.`);
+  }
+  return lineas.join('\n');
 }
 
 // 🛈 [HEALER_INFO, 2026-11-16] Qué servidor es y qué permite la cuenta (igual que en el conector remoto): versión, cada herramienta
@@ -455,8 +461,8 @@ const HERRAMIENTAS = [
   },
   {
     name: 'healer_informar_decision',
-    description: 'Tell Healer which of its changes the user decided not to apply (or applied by hand). healer_aplicar reports this by itself; use this when the user applies none, or edits by hand. Healer stores only fingerprints of the file paths, never code.',
-    inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, aplicados: { type: 'array', items: { type: 'string' } }, descartados: { type: 'array', items: { type: 'string' } } }, required: ['job_id'] },
+    description: 'Tell Healer which of its changes the user decided not to apply (or applied by hand). healer_aplicar reports this by itself; use this when the user applies none, or edits by hand. Also use it when the user says a finding of the Quality score is not a defect (falsos_positivos). Healer stores only fingerprints of the file paths and the user\'s reasons, never code.',
+    inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, aplicados: { type: 'array', items: { type: 'string' } }, descartados: { type: 'array', items: { type: 'string' } }, falsos_positivos: { type: 'array', description: 'Optional: findings from the Quality score (Pentagon) that the user says are not defects, each with the user\'s reason. Only when the user said so; never guess. Healer measures its own false positives with this.', items: { type: 'object', properties: { tool: { type: 'string', description: 'eslint, ts-prune, npm-audit, ruff, vulture, pip-audit or healer-rules.' }, file: { type: 'string' }, line: { type: 'number' }, package: { type: 'string', description: 'For npm-audit and pip-audit, instead of file.' }, rule: { type: 'string', description: 'For healer-rules: the id shown in brackets.' }, reason: { type: 'string', description: 'Why it is not a defect, in the user\'s words.' } }, required: ['tool', 'reason'] } } }, required: ['job_id'] },
     run: informarDecision
   },
   // 📚 Biblioteca de bugs corregidos (2026-11-28): pública, sin clave. El servidor arma el mismo texto que el conector remoto.
