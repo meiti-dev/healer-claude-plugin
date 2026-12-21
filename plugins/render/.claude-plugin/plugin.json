@@ -1,6 +1,6 @@
 {
   "name": "render",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Render testing built for AI agents: a structured map of the screen instead of screenshots, actions by intent instead of coordinates, and map-to-map comparison to see what changed. Verified by Healer.",
   "author": {
     "name": "MEITI",

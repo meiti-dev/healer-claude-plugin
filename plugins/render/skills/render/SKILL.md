@@ -20,6 +20,8 @@ Do not use it for backend-only changes, for pages you cannot reach from this mac
 3. Elements that appear after a request (role checks, data loaded late): pass `wait_for` instead of guessing a delay.
 4. `render_act` does one action by intent and tells you what appeared, disappeared, changed or moved, and the requests it sent. "Nothing changed" is a finding.
 5. `render_expect` gives yes or no with the exact proof. Open with `expect_page` (something only that page has, like its title or the app name: not a control every page shares) so a landing page, a login or an error screen is reported as such. On a page that did not load or is not the expected one, negative checks answer CANNOT PROVE: never report that as "it is not there".
-6. An unnamed button in the map is a real accessibility bug (a screen reader cannot announce it): report it.
+6. To know whether a form really saves, use `render_check_save`: a "Saved" notice proves nothing. Put {probe} in one value and name the list where it must appear (`visible_in`). Report its conclusion as it is: SAVED BUT NOT SHOWN and SAVED IN ANOTHER PART OF THE LIST are not lost data, and NO RESULT is not a failure of the app. It writes real data: test accounts only, never payments, emails or deletions, and `allow_origin` only with the user's permission.
+7. With several controls of the same name, say what it is inside of: `"Cart > Bread > Delete"`.
+8. An unnamed button in the map is a real accessibility bug (a screen reader cannot announce it): report it.
 
 Render is a MEITI tool, verified by Healer with exams that have known answers on every version.
